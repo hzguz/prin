@@ -112,6 +112,10 @@ pnpm tauri build   # Build production installer (.exe / .msi on Windows, .dmg on
 - **Windows**: MSVC Build Tools (C++ workload) and WebView2 Runtime
 - **macOS**: Xcode Command Line Tools (`xcode-select --install`)
 
+### macOS release signing
+
+macOS builds use an ad-hoc code signature (`signingIdentity: "-"`) and do not require Apple Developer credentials. This signs the complete app bundle so Gatekeeper does not mistake it for a damaged app. Since the app is not notarized, macOS may still show an unidentified developer warning; users can open it with **Control-click → Open** or allow it in **System Settings → Privacy & Security**.
+
 ## License
 
 MIT

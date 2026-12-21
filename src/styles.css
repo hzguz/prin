@@ -62,6 +62,16 @@ body[data-window='overlay'] {
   background: transparent;
 }
 
+/* macOS rounds the native window, so its corners must show through. */
+body[data-window='main'][data-platform='macos'] {
+  background: transparent;
+}
+
+/* Keeps the frozen capture crisp on Retina displays. */
+body[data-window='overlay'][data-platform='macos'] img {
+  image-rendering: -webkit-optimize-contrast;
+}
+
 input,
 textarea {
   user-select: text;

@@ -2,16 +2,19 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { IconMinus, IconSquare, IconX } from '@tabler/icons-react';
 import appIcon from '../../assets/app-icon.svg';
 import { useI18n } from '../../i18n';
+import { isMacPlatform } from '../../lib/platform';
 
 export function TitleBar() {
   const appWindow = getCurrentWindow();
   const t = useI18n((state) => state.t);
+  // macOS draws its own window buttons over the left end of the bar.
+  const isMac = isMacPlatform();
 
   return (
     <header className="flex h-10 shrink-0 items-stretch border-b border-white/8 bg-surface-900">
       <div
         data-tauri-drag-region
-        className="flex min-w-0 flex-1 items-center gap-4 px-4"
+        className={`flex min-w-0 flex-1 items-center gap-4 pr-4 ${isMac ? 'pl-24' : 'pl-4'}`}
         onDoubleClick={(event) => {
           if ((event.target as HTMLElement).closest('button')) return;
           void appWindow.toggleMaximize();
@@ -30,17 +33,19 @@ export function TitleBar() {
         </div>
       </div>
 
-      <div className="flex shrink-0">
-        <WindowButton label={t.titleBar.minimize} onClick={() => void appWindow.minimize()}>
-          <IconMinus size={16} stroke={1.6} />
-        </WindowButton>
-        <WindowButton label={t.titleBar.maximize} onClick={() => void appWindow.toggleMaximize()}>
-          <IconSquare size={13} stroke={1.6} />
-        </WindowButton>
-        <WindowButton label={t.titleBar.closeToTray} danger onClick={() => void appWindow.hide()}>
-          <IconX size={17} stroke={1.6} />
-        </WindowButton>
-      </div>
+      {!isMac && (
+        <div className="flex shrink-0">
+          <WindowButton label={t.titleBar.minimize} onClick={() => void appWindow.minimize()}>
+            <IconMinus size={16} stroke={1.6} />
+          </WindowButton>
+          <WindowButton label={t.titleBar.maximize} onClick={() => void appWindow.toggleMaximize()}>
+            <IconSquare size={13} stroke={1.6} />
+          </WindowButton>
+          <WindowButton label={t.titleBar.closeToTray} danger onClick={() => void appWindow.hide()}>
+            <IconX size={17} stroke={1.6} />
+          </WindowButton>
+        </div>
+      )}
     </header>
   );
 }

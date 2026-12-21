@@ -21,11 +21,9 @@ function resolveRole(): WindowRole {
 export default function App() {
   const role = resolveRole();
 
-  // The overlay needs a transparent body; the stylesheet keys off this.
   useEffect(() => {
-    document.body.dataset.window = role;
     initI18nSync();
-  }, [role]);
+  }, []);
 
   return role === 'overlay' ? <CaptureOverlay /> : <HomeWindow />;
 }

@@ -1,11 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { IconCapture } from '@tabler/icons-react';
 import { NoteDemo } from '../components/home/NoteDemo';
 import { ShortcutKeys } from '../components/home/ShortcutKeys';
 import { TitleBar } from '../components/window/TitleBar';
 import { useI18n } from '../i18n';
+import { isMacPlatform } from '../lib/platform';
 import { SettingsWindow } from './SettingsWindow';
 
 export function HomeWindow() {
@@ -31,7 +33,7 @@ export function HomeWindow() {
 
   useEffect(refreshShortcut, [refreshShortcut]);
 
-  const startCapture = async () => {
+  const startCapture = useCallback(async () => {
     setCapturing(true);
     setError(null);
     try {
@@ -41,10 +43,35 @@ export function HomeWindow() {
     } finally {
       setCapturing(false);
     }
-  };
+  }, []);
+
+  // Conventional macOS window keys; Cmd+W comes from the native app menu.
+  useEffect(() => {
+    if (!isMacPlatform()) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        void getCurrentWindow().hide();
+      } else if (event.metaKey && event.key === ',') {
+        event.preventDefault();
+        settingsRef.current?.focus();
+      } else if (event.metaKey && event.key === 'Enter') {
+        event.preventDefault();
+        void startCapture();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [startCapture]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-surface-900">
+    <div
+      className={`flex h-screen flex-col overflow-hidden bg-surface-900 ${
+        isMacPlatform() ? 'rounded-xl border border-white/8' : ''
+      }`}
+    >
       <TitleBar />
 
       <main className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_20rem]">

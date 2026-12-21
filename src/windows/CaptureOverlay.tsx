@@ -18,6 +18,7 @@ import { OverlayCanvas } from '../components/canvas/OverlayCanvas';
 import { FloatingToolbar } from '../components/panels/FloatingToolbar';
 import { RegionHandles } from '../components/overlay/RegionHandles';
 import { useI18n } from '../i18n';
+import { captureScale } from '../lib/captureScale';
 import { copyToClipboard, cropCapture, loadImage, saveToFile } from '../lib/exportImage';
 import { CaptureRoom, NO_ROOM, expandRegion, growRoom } from '../lib/captureRoom';
 import { shouldSuppressShortcuts } from '../lib/keyboardGuard';
@@ -101,7 +102,7 @@ export function CaptureOverlay() {
   const t = useI18n((state) => state.t);
   const isSceneEmpty = useEditorStore((state) => state.annotations.length === 0);
 
-  const pixelRatio = window.devicePixelRatio || 1;
+  const pixelRatio = captureScale(capture?.image ?? null);
 
   const releaseCroppedCanvas = useCallback(() => {
     if (croppedCanvasRef.current) {
