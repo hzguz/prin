@@ -1,6 +1,7 @@
 name: macOS check
 
-# Compiles and bundles the app for macOS without publishing anything.
+# Compiles the app for macOS and keeps the installers for a week of manual
+# testing. Never publishes a release.
 on:
   push:
     branches:
@@ -50,3 +51,11 @@ jobs:
 
       - name: Build and bundle application
         run: pnpm tauri build --target ${{ matrix.target }}
+
+      - name: Keep the installer for manual testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: prin-macos-${{ matrix.target }}
+          path: src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          retention-days: 7
+          if-no-files-found: error
