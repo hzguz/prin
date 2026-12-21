@@ -105,7 +105,8 @@ export function RegionHandles({ region, onResize, onResizeEnd }: RegionHandlesPr
             ...handlePosition(region, handle.fractionX, handle.fractionY),
             cursor: handle.cursor,
           }}
-          className="absolute z-30 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-accent shadow-md transition hover:scale-125"
+          // The dot stays small so it hides little; the halo keeps it grabbable.
+          className="absolute z-30 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-sm transition-transform after:absolute after:-inset-1.5 hover:scale-150"
         />
       ))}
     </>

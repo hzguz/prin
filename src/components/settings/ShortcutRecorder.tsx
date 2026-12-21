@@ -155,13 +155,13 @@ export function ShortcutRecorder({ value, onRecord, onRecordingChange }: Shortcu
           className={`flex h-9 flex-1 items-center gap-2 rounded-lg border px-3 text-left transition disabled:cursor-wait disabled:opacity-70 ${
             recording
               ? 'border-accent bg-accent-soft text-content-primary'
-              : 'border-surface-600 bg-surface-700 text-content-secondary hover:border-content-muted'
+              : 'border-transparent bg-surface-700 text-content-primary hover:border-surface-500'
           }`}
         >
           <IconKeyboard size={16} stroke={1.75} className="shrink-0" />
           <span
-            className={`truncate font-mono text-xs ${
-              recording && !preview ? 'text-content-muted italic' : ''
+            className={`truncate text-xs font-medium ${
+              recording && !preview ? 'text-content-secondary' : ''
             }`}
           >
             {display}
@@ -186,10 +186,6 @@ export function ShortcutRecorder({ value, onRecord, onRecordingChange }: Shortcu
       </div>
 
       {hint && <p className="text-[11px] leading-snug text-amber-400">{hint}</p>}
-
-      {!recording && !hint && (
-        <p className="text-[11px] text-content-muted">{t.recorder.clickToRecord}</p>
-      )}
     </div>
   );
 }

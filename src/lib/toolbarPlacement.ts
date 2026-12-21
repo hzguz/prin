@@ -33,10 +33,10 @@ export const TOOLBAR_GAP = 10;
 /**
  * Fallback height used until the DOM can report the toolbar's real size.
  */
-export const TOOLBAR_HEIGHT = 96;
+export const TOOLBAR_HEIGHT = 50;
 
-/** Approximate width of the toolbar at its widest, matching its max-width. */
-export const TOOLBAR_WIDTH = 720;
+/** Approximate width of the toolbar at its widest. */
+export const TOOLBAR_WIDTH = 746;
 
 export interface ToolbarSize {
   width: number;

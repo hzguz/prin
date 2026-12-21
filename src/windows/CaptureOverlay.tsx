@@ -19,8 +19,9 @@ import { FloatingToolbar } from '../components/panels/FloatingToolbar';
 import { RegionHandles } from '../components/overlay/RegionHandles';
 import { useI18n } from '../i18n';
 import { copyToClipboard, cropCapture, loadImage, saveToFile } from '../lib/exportImage';
+import { CaptureRoom, NO_ROOM, expandRegion, growRoom } from '../lib/captureRoom';
 import { shouldSuppressShortcuts } from '../lib/keyboardGuard';
-import { primaryModifierLabel } from '../lib/platform';
+import type { RoomRequest } from '../lib/noteLayout';
 import { scheduleReveal } from '../lib/scheduleReveal';
 import {
   TOOLBAR_GAP,
@@ -47,6 +48,9 @@ interface PreparedCapture {
 
 /** Below this size a drag is treated as a stray click, not a selection. */
 const MIN_SELECTION_SIZE = 8;
+/** Smallest region where the note hint does not smother the content. */
+const HINT_MIN_WIDTH = 360;
+const HINT_MIN_HEIGHT = 160;
 
 export function CaptureOverlay() {
   const [capture, setCapture] = useState<PreparedCapture | null>(null);
@@ -55,6 +59,8 @@ export function CaptureOverlay() {
   const [croppedImage, setCroppedImage] = useState<HTMLCanvasElement | HTMLImageElement | null>(
     null,
   );
+  /** Blank margin around the selection, grown when notes need space. */
+  const [room, setRoom] = useState<CaptureRoom>(NO_ROOM);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   /** True while a region handle is being dragged, before the recrop lands. */
   const [isResizingRegion, setIsResizingRegion] = useState(false);
@@ -84,6 +90,7 @@ export function CaptureOverlay() {
 
   const activeTool = useEditorStore((state) => state.activeTool);
   const setActiveTool = useEditorStore((state) => state.setActiveTool);
+  const toggleSpotlight = useEditorStore((state) => state.toggleSpotlight);
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
   const removeSelected = useEditorStore((state) => state.removeSelected);
@@ -92,7 +99,7 @@ export function CaptureOverlay() {
   const resetScene = useEditorStore((state) => state.reset);
   const translateScene = useEditorStore((state) => state.translateScene);
   const t = useI18n((state) => state.t);
-  const mod = primaryModifierLabel();
+  const isSceneEmpty = useEditorStore((state) => state.annotations.length === 0);
 
   const pixelRatio = window.devicePixelRatio || 1;
 
@@ -113,6 +120,7 @@ export function CaptureOverlay() {
     setPhase('idle');
     setSelection(null);
     setCroppedImage(null);
+    setRoom(NO_ROOM);
     setPointer(null);
     setIsResizingRegion(false);
     setError(null);
@@ -203,6 +211,8 @@ export function CaptureOverlay() {
       state.setSelection([editingId]);
       state.removeSelected();
     }
+    // Closes the undo step a note opens while being reworded.
+    useEditorStore.getState().commitTransient();
     useEditorStore.getState().setEditingTextId(null);
     return true;
   }, []);
@@ -292,9 +302,24 @@ export function CaptureOverlay() {
     });
   }, [capture, error]);
 
-  /** Crops the selection synchronously and moves into annotation mode. */
+  // The stage keeps drawing the old crop until React swaps in the new one, so
+  // its memory can only be released after that commit.
+  const displayedCropRef = useRef<HTMLCanvasElement | HTMLImageElement | null>(null);
+  useEffect(() => {
+    const previous = displayedCropRef.current;
+    displayedCropRef.current = croppedImage;
+    if (previous instanceof HTMLCanvasElement && previous !== croppedImage) {
+      previous.width = 0;
+      previous.height = 0;
+    }
+  }, [croppedImage]);
+
+  /**
+   * Crops the selection synchronously and moves into annotation mode.
+   * `previousFrame` is the area existing annotations are positioned against.
+   */
   const enterAnnotation = useCallback(
-    (region: Rect, previousRegion?: Rect | null): number | null => {
+    (region: Rect, previousFrame?: Rect | null, nextRoom = NO_ROOM): number | null => {
       if (!capture) return null;
       const generation = ++cropGenerationRef.current;
       selectionRef.current = region;
@@ -306,26 +331,45 @@ export function CaptureOverlay() {
       }
 
       try {
-        const cropped = cropCapture(capture.image, region, pixelRatio);
+        const frame = expandRegion(region, nextRoom);
+        const cropped = cropCapture(capture.image, region, pixelRatio, frame);
         if (generation !== cropGenerationRef.current) return generation;
 
-        if (previousRegion) {
+        if (previousFrame) {
           translateScene(
-            Math.round((previousRegion.x - region.x) * pixelRatio),
-            Math.round((previousRegion.y - region.y) * pixelRatio),
+            Math.round((previousFrame.x - frame.x) * pixelRatio),
+            Math.round((previousFrame.y - frame.y) * pixelRatio),
           );
         }
-        releaseCroppedCanvas();
         croppedCanvasRef.current = cropped;
         setCroppedImage(cropped);
-        croppedRegionRef.current = region;
+        setRoom(nextRoom);
+        croppedRegionRef.current = frame;
         setPhase('annotating');
       } catch (reason) {
         if (generation === cropGenerationRef.current) setError(String(reason));
       }
       return generation;
     },
-    [capture, pixelRatio, releaseCroppedCanvas, translateScene],
+    [capture, pixelRatio, translateScene],
+  );
+
+  const handleRequestRoom = useCallback(
+    (request: RoomRequest | null) => {
+      const region = selectionRef.current;
+      if (!region) return;
+      const next = request
+        ? growRoom(
+            region,
+            room,
+            request,
+            { width: window.innerWidth, height: window.innerHeight },
+            pixelRatio,
+          )
+        : NO_ROOM;
+      if (next !== room) enterAnnotation(region, croppedRegionRef.current, next);
+    },
+    [enterAnnotation, pixelRatio, room],
   );
 
   /**
@@ -334,6 +378,8 @@ export function CaptureOverlay() {
   const handleRegionResize = useCallback((region: Rect) => {
     selectionRef.current = region;
     setIsResizingRegion(true);
+    // Notes ask again for whatever margin the new area leaves them needing.
+    setRoom(NO_ROOM);
     setSelection(region);
   }, []);
 
@@ -347,8 +393,22 @@ export function CaptureOverlay() {
     }
   }, [enterAnnotation]);
 
+  /**
+   * Finishes a note still being typed and waits for the canvas to paint it,
+   * since the export reads the pixels already on the stage.
+   */
+  const settleOpenNote = useCallback(async () => {
+    const { editingTextId, annotations } = useEditorStore.getState();
+    const isNote = annotations.find((item) => item.id === editingTextId)?.type === 'note';
+    if (!isNote) return;
+    dismissActiveTextEditorIfAny();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, [dismissActiveTextEditorIfAny]);
+
   const handleCopy = useCallback(async () => {
     if (exportingRef.current || closingRef.current || isResizingRegion) return;
+    await settleOpenNote();
+    if (exportingRef.current) return;
 
     // If the user pressed Enter or Ctrl+C while still holding the mouse button
     // at the end of a region drag, finalize the crop synchronously right now.
@@ -381,11 +441,13 @@ export function CaptureOverlay() {
     } finally {
       exportingRef.current = false;
     }
-  }, [enterAnnotation, isResizingRegion, resetCapture]);
+  }, [enterAnnotation, isResizingRegion, resetCapture, settleOpenNote]);
 
   const handleSave = useCallback(async () => {
     const stage = stageRef.current;
     if (!stage || exportingRef.current || closingRef.current || isResizingRegion) return;
+    await settleOpenNote();
+    if (exportingRef.current) return;
     exportingRef.current = true;
     setExporting(true);
     try {
@@ -400,7 +462,7 @@ export function CaptureOverlay() {
       exportingRef.current = false;
       setExporting(false);
     }
-  }, [resetCapture, isResizingRegion]);
+  }, [resetCapture, isResizingRegion, settleOpenNote]);
 
   useEffect(() => {
     const markDomEscape = (event: KeyboardEvent) => {
@@ -494,6 +556,12 @@ export function CaptureOverlay() {
         return;
       }
 
+      if (event.key.toLowerCase() === 'f' && !isModified) {
+        event.preventDefault();
+        toggleSpotlight();
+        return;
+      }
+
       const tool = TOOL_SHORTCUTS[event.key.toLowerCase()];
       if (tool && !isModified) {
         event.preventDefault();
@@ -518,6 +586,7 @@ export function CaptureOverlay() {
     removeSelected,
     setActiveTool,
     setNodeSelection,
+    toggleSpotlight,
     undo,
   ]);
 
@@ -565,12 +634,15 @@ export function CaptureOverlay() {
     enterAnnotation(finalRegion);
   };
 
+  /** Everything that will be exported: the selection plus its margin. */
+  const frame = selection && expandRegion(selection, room);
+
   const handleToolbarDragStart = (event: React.PointerEvent<HTMLButtonElement>) => {
     const initial =
       toolbarOverride ??
-      (selection
+      (frame
         ? computeToolbarPosition(
-            selection,
+            frame,
             { width: window.innerWidth, height: window.innerHeight },
             toolbarSize,
           )
@@ -638,9 +710,9 @@ export function CaptureOverlay() {
   // so anything drawn here would only ever be a flash of the wrong colour.
   if (!capture) return <div className="h-screen w-screen bg-transparent" />;
 
-  const computedToolbarPosition = selection
+  const computedToolbarPosition = frame
     ? computeToolbarPosition(
-        selection,
+        frame,
         {
           width: window.innerWidth,
           height: window.innerHeight,
@@ -649,11 +721,6 @@ export function CaptureOverlay() {
       )
     : null;
   const toolbarPosition = toolbarOverride ?? computedToolbarPosition;
-  const toolbarIsViewportBottom =
-    !toolbarOverride && computedToolbarPosition?.mode === 'viewport-bottom';
-  const toolbarDockWidth = toolbarIsViewportBottom
-    ? Math.min(TOOLBAR_WIDTH, window.innerWidth - TOOLBAR_GAP * 2)
-    : undefined;
 
   return (
     <div
@@ -706,12 +773,19 @@ export function CaptureOverlay() {
       {/* Hidden mid-resize: the cropped image still has the old dimensions, so
           showing it stretched over the new bounds would look broken until the
           recrop lands. */}
-      {phase === 'annotating' && croppedImage && selection && !isResizingRegion && (
+      {phase === 'annotating' && croppedImage && frame && !isResizingRegion && (
         <OverlayCanvas
           image={croppedImage}
-          bounds={selection}
+          bounds={frame}
           pixelRatio={pixelRatio}
           stageRef={stageRef}
+          content={{
+            x: room.left * pixelRatio,
+            y: room.top * pixelRatio,
+            width: selection.width * pixelRatio,
+            height: selection.height * pixelRatio,
+          }}
+          onRequestRoom={handleRequestRoom}
         />
       )}
 
@@ -723,44 +797,32 @@ export function CaptureOverlay() {
         />
       )}
 
-      {selection && selection.width > 0 && (
+      {frame && frame.width > 0 && (
         <div
-          className={`pointer-events-none absolute border ${
-            phase === 'annotating' ? 'border-accent/70' : 'border-accent'
-          }`}
+          className="pointer-events-none absolute outline outline-white/80"
           style={{
-            left: selection.x,
-            top: selection.y,
-            width: selection.width,
-            height: selection.height,
+            left: frame.x,
+            top: frame.y,
+            width: frame.width,
+            height: frame.height,
           }}
-        >
-          {phase !== 'annotating' &&
-            ['-top-1 -left-1', '-top-1 -right-1', '-bottom-1 -left-1', '-bottom-1 -right-1'].map(
-              (position) => (
-                <span
-                  key={position}
-                  className={`absolute ${position} h-2 w-2 rounded-full border border-white bg-accent`}
-                />
-              ),
-            )}
-        </div>
+        />
       )}
 
       {/* Kept visible through annotation, not just while dragging: the region
           stays adjustable, so its size stays relevant. Reported in capture
           pixels, which is what the exported file will actually contain. */}
-      {selection && selection.width > 0 && (
+      {frame && frame.width > 0 && (
         <div
           // Below the region handles (z-30) and offset from the top-centre
           // handle, which would otherwise sit on top of the readout.
-          className="pointer-events-none absolute z-20 rounded-md border border-surface-600/60 bg-surface-900/92 px-2 py-1 font-mono text-[11px] text-content-primary tabular-nums backdrop-blur"
+          className="pointer-events-none absolute z-20 rounded-md bg-surface-900/85 px-2 py-0.5 text-[11px] font-medium text-content-primary tabular-nums"
           style={{
-            left: selection.x + 14,
-            top: selection.y > 34 ? selection.y - 30 : selection.y + selection.height + 14,
+            left: frame.x + 12,
+            top: frame.y > 34 ? frame.y - 28 : frame.y + 12,
           }}
         >
-          {Math.round(selection.width * pixelRatio)} × {Math.round(selection.height * pixelRatio)}
+          {Math.round(frame.width * pixelRatio)} × {Math.round(frame.height * pixelRatio)}
         </div>
       )}
 
@@ -770,13 +832,12 @@ export function CaptureOverlay() {
           // Above the region handles: its popovers open upward and would be
           // clipped behind them otherwise.
           className="absolute z-40"
-          style={{ left: toolbarPosition.x, top: toolbarPosition.y, width: toolbarDockWidth }}
+          style={{ left: toolbarPosition.x, top: toolbarPosition.y }}
         >
           <FloatingToolbar
             onCopy={handleCopy}
             onSave={handleSave}
             onCancel={close}
-            fullWidth={toolbarIsViewportBottom}
             onDragPointerDown={handleToolbarDragStart}
             onDragPointerMove={handleToolbarDragMove}
             onDragPointerUp={handleToolbarDragEnd}
@@ -786,22 +847,31 @@ export function CaptureOverlay() {
 
       {phase === 'idle' && (
         <div
-          className={`pointer-events-none rounded-lg bg-surface-900/85 px-3 py-2 text-xs text-content-secondary backdrop-blur ${
+          className={`pointer-events-none rounded-lg bg-surface-900/90 px-3 py-2 text-xs text-content-primary ${
             pointer ? 'absolute' : 'fixed bottom-6 left-1/2 -translate-x-1/2'
           }`}
           style={pointer ? { left: pointer.x + 16, top: pointer.y + 16 } : undefined}
         >
-          {t.overlay.dragToSelect} · <span className="font-mono">Esc</span> {t.overlay.cancels}
+          {t.overlay.dragToSelect}
+          <span className="ml-2 text-content-secondary">Esc {t.overlay.cancels}</span>
         </div>
       )}
 
-      {phase === 'annotating' && (
-        <div className="pointer-events-none fixed bottom-3 left-1/2 -translate-x-1/2 rounded-lg bg-surface-900/80 px-3 py-1.5 text-[11px] text-content-muted backdrop-blur">
-          <span className="font-mono">Enter</span> {t.overlay.copies} ·{' '}
-          <span className="font-mono">{mod}+S</span> {t.overlay.saves} ·{' '}
-          <span className="font-mono">Esc</span> {t.overlay.cancels}
-        </div>
-      )}
+      {/* Teaches the note gesture, then gets out of the way for good. */}
+      {phase === 'annotating' &&
+        selection &&
+        isSceneEmpty &&
+        activeTool === 'note' &&
+        !isResizingRegion &&
+        selection.width >= HINT_MIN_WIDTH &&
+        selection.height >= HINT_MIN_HEIGHT && (
+          <div
+            className="animate-fade-in pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg bg-surface-900/90 px-3 py-2 text-xs whitespace-nowrap text-content-primary"
+            style={{ left: selection.x + selection.width / 2, top: selection.y + 16 }}
+          >
+            {t.overlay.noteHint}
+          </div>
+        )}
     </div>
   );
 }

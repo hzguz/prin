@@ -13,6 +13,7 @@ import {
   IconCircle,
   IconCircleNumber1,
   IconLine,
+  IconMessage2,
   IconPencil,
   IconPointer,
   IconSquare,
@@ -28,6 +29,7 @@ export interface ToolDefinition {
 }
 
 export const TOOLS: ToolDefinition[] = [
+  { id: 'note', label: 'Marcar e anotar', icon: IconMessage2, shortcut: 'C' },
   { id: 'select', label: 'Selecionar', icon: IconPointer, shortcut: 'V' },
   { id: 'rect', label: 'Retângulo', icon: IconSquare, shortcut: 'R' },
   { id: 'ellipse', label: 'Elipse', icon: IconCircle, shortcut: 'O' },
@@ -38,6 +40,22 @@ export const TOOLS: ToolDefinition[] = [
   { id: 'counter', label: 'Numeração', icon: IconCircleNumber1, shortcut: 'N' },
   { id: 'blur', label: 'Desfoque', icon: IconBlur, shortcut: 'B' },
 ];
+
+/** Toolbar slots, in order; tools listed together share one slot. */
+const TOOL_SLOTS: ReadonlyArray<readonly ToolId[]> = [
+  ['note'],
+  ['select'],
+  ['rect', 'ellipse'],
+  ['arrow', 'line'],
+  ['pen'],
+  ['text'],
+  ['counter'],
+  ['blur'],
+];
+
+export const TOOL_GROUPS: ReadonlyArray<readonly ToolDefinition[]> = TOOL_SLOTS.map((slot) =>
+  TOOLS.filter((tool) => slot.includes(tool.id)),
+);
 
 /** Maps a lowercased key to its tool, for the overlay's shortcut handler. */
 export const TOOL_SHORTCUTS: Record<string, ToolId> = Object.fromEntries(

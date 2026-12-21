@@ -14,10 +14,10 @@ describe('i18n', () => {
   it('switches active dictionary when applyLocale is called', () => {
     useI18n.getState().applyLocale('pt-BR');
     expect(useI18n.getState().locale).toBe('pt-BR');
-    expect(useI18n.getState().t.toolbar.saveButton).toBe('Salvar Captura');
+    expect(useI18n.getState().t.toolbar.copyButton).toBe('Copiar');
 
     useI18n.getState().applyLocale('en');
     expect(useI18n.getState().locale).toBe('en');
-    expect(useI18n.getState().t.toolbar.saveButton).toBe('Save Capture');
+    expect(useI18n.getState().t.toolbar.copyButton).toBe('Copy');
   });
 });

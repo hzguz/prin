@@ -60,9 +60,10 @@ function renderStageCanvas(stage: Konva.Stage, options: ExportOptions): HTMLCanv
       // through Stage.toCanvas().
       const layers = stage.getLayers();
 
-      // Only redraw layers where a visible selection transformer was actually
-      // hidden; the background screenshot layer never holds selection chrome.
-      dirtyLayers.forEach((layer) => layer.draw());
+      // Konva repaints on the next frame, so a copy right after an edit could
+      // still see the old focus mask or the selection handles. The background
+      // screenshot layer never changes and is the only costly one to redraw.
+      layers.slice(1).forEach((layer) => layer.draw());
 
       const firstCanvas = layers[0]?.getCanvas()._canvas;
       if (firstCanvas) {
@@ -243,8 +244,14 @@ export async function copyAsDataUrl(stage: Konva.Stage, options: ExportOptions) 
   await writeText(dataUrl);
 }
 
+/** Backdrop of the margin added around a capture to fit its notes. */
+const MARGIN_COLOR = '#1b1b1f';
+
 /**
  * Crops the full virtual-desktop capture down to the selected region.
+ *
+ * `frame` may exceed the region to leave blank margin for notes; only the
+ * region itself ever shows screen content.
  *
  * Returns the cropped HTMLCanvasElement directly rather than encoding a PNG
  * and decoding it back into an HTMLImageElement: Konva accepts a canvas as an
@@ -254,6 +261,7 @@ export function cropCapture(
   source: HTMLImageElement | HTMLCanvasElement,
   region: { x: number; y: number; width: number; height: number },
   devicePixelRatio: number,
+  frame: { x: number; y: number; width: number; height: number } = region,
 ): HTMLCanvasElement {
   // Selection arrives in CSS pixels; the capture is in physical pixels.
   const scale = devicePixelRatio;
@@ -261,11 +269,16 @@ export function cropCapture(
   const height = Math.max(1, Math.round(region.height * scale));
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = Math.max(1, Math.round(frame.width * scale));
+  canvas.height = Math.max(1, Math.round(frame.height * scale));
 
   const context = canvas.getContext('2d');
   if (!context) throw new Error('canvas 2d context unavailable');
+
+  if (canvas.width !== width || canvas.height !== height) {
+    context.fillStyle = MARGIN_COLOR;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
 
   context.drawImage(
     source,
@@ -273,8 +286,8 @@ export function cropCapture(
     Math.round(region.y * scale),
     width,
     height,
-    0,
-    0,
+    Math.round((region.x - frame.x) * scale),
+    Math.round((region.y - frame.y) * scale),
     width,
     height,
   );

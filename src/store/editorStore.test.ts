@@ -324,3 +324,50 @@ describe('reorder', () => {
     expect(useEditorStore.getState().annotations.map((item) => item.id)).toEqual(['a', 'b']);
   });
 });
+
+describe('focus', () => {
+  it('stays on for whatever tool draws next', () => {
+    const store = useEditorStore.getState();
+    store.setActiveTool('rect');
+    store.toggleSpotlight();
+    store.setActiveTool('pen');
+    expect(useEditorStore.getState().draftStyle.spotlight).toBe(true);
+    expect(useEditorStore.getState().past).toHaveLength(0);
+  });
+
+  it('focuses the whole selection in one undo step', () => {
+    const store = useEditorStore.getState();
+    store.addAnnotation(makeRect('a'));
+    store.addAnnotation(makeRect('b'));
+    store.setSelection(['a']);
+    store.toggleSpotlight();
+    store.setSelection(['a', 'b']);
+    store.toggleSpotlight();
+    const isFocused = () =>
+      useEditorStore.getState().annotations.map((item) => item.style.spotlight);
+    expect(isFocused()).toEqual([true, true]);
+    store.undo();
+    expect(isFocused()).toEqual([true, false]);
+  });
+});
+
+describe('inline edits', () => {
+  it('starts every capture on the note tool', () => {
+    useEditorStore.getState().setActiveTool('pen');
+    useEditorStore.getState().reset();
+    expect(useEditorStore.getState().activeTool).toBe('note');
+  });
+
+  it('closes the open edit when its annotation is undone or removed', () => {
+    const store = useEditorStore.getState();
+    store.addAnnotation(makeRect('a'));
+    store.setEditingTextId('a');
+    store.undo();
+    expect(useEditorStore.getState().editingTextId).toBeNull();
+
+    store.addAnnotation(makeRect('b'));
+    store.setEditingTextId('b');
+    store.removeSelected();
+    expect(useEditorStore.getState().editingTextId).toBeNull();
+  });
+});

@@ -1,7 +1,7 @@
 {
   "name": "prin",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fast in-place screen capture and annotation tool for Windows and macOS",
   "license": "MIT",
   "author": "hzguz",

@@ -10,6 +10,7 @@ import {
   CounterAnnotation,
   DEFAULT_STYLE,
   LineAnnotation,
+  NoteAnnotation,
   PenAnnotation,
   RectAnnotation,
   TextAnnotation,
@@ -179,5 +180,16 @@ describe('finaliseDraft', () => {
 
     const stroke: PenAnnotation = { ...tap, points: [0, 0, 12, 8, 24, 16] };
     expect(finaliseDraft(stroke)).toEqual({ action: 'keep', patch: null });
+  });
+});
+
+describe('note marks', () => {
+  it('discards a stray click but keeps a deliberate mark', () => {
+    const note = createAnnotation('note', origin, DEFAULT_STYLE, []) as NoteAnnotation;
+    expect(finaliseDraft({ ...note, width: 5, height: 3 })).toEqual({ action: 'discard' });
+    expect(finaliseDraft({ ...note, width: 40, height: 3 })).toEqual({
+      action: 'keep',
+      patch: null,
+    });
   });
 });

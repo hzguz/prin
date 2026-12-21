@@ -36,6 +36,23 @@ describe('spotlight mask selection', () => {
     expect(isSpotlightShape(makeRect({ width: 0 }))).toBe(false);
   });
 
+  it('focuses freehand drawings only once they close an area', () => {
+    const pen = (points: number[]): Annotation => ({
+      id: 'pen',
+      type: 'pen',
+      x: 0,
+      y: 0,
+      points,
+      rotation: 0,
+      style: { ...DEFAULT_STYLE, spotlight: true },
+      locked: false,
+      visible: true,
+    });
+
+    expect(isSpotlightShape(pen([0, 0, 100, 0, 100, 100, 0, 100, 0, 5]))).toBe(true);
+    expect(isSpotlightShape(pen([0, 0, 100, 0, 100, 100]))).toBe(false);
+  });
+
   it('does not turn an open annotation into a mask window', () => {
     const line: Annotation = {
       id: 'line',

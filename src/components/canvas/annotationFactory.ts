@@ -19,6 +19,8 @@ interface Point {
 
 /** Minimum span, in image pixels, for drag-sized shapes to be retained on release. */
 export const MIN_DRAWN_SHAPE_PX = 2;
+/** Notes open an editor, so a shaky click must not count as a mark. */
+export const MIN_NOTE_MARK_PX = 8;
 
 export type DraftOutcome =
   | { action: 'discard' }
@@ -47,6 +49,17 @@ export function createAnnotation(
   };
 
   switch (tool) {
+    case 'note':
+      return {
+        ...base,
+        type: 'note',
+        shape: 'rect',
+        width: 0,
+        height: 0,
+        text: '',
+        labelOffset: null,
+      };
+
     case 'rect':
     case 'blur':
     case 'highlight':
@@ -150,6 +163,11 @@ export function normaliseBounds(annotation: Annotation): Partial<Annotation> | n
  * turns a single pen tap into a visible dot.
  */
 export function finaliseDraft(annotation: Annotation): DraftOutcome {
+  if (annotation.type === 'note') {
+    const isStrayClick = Math.max(annotation.width, annotation.height) < MIN_NOTE_MARK_PX;
+    return isStrayClick ? { action: 'discard' } : { action: 'keep', patch: null };
+  }
+
   if (
     annotation.type === 'rect' ||
     annotation.type === 'ellipse' ||

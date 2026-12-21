@@ -14,19 +14,25 @@
  * the user is actually judging.
  */
 @theme {
-  --color-surface-900: #0b0f17;
-  --color-surface-800: #121826;
-  --color-surface-700: #1a2233;
-  --color-surface-600: #232d42;
-  --color-surface-500: #2f3b52;
+  --color-surface-900: #131316;
+  --color-surface-800: #1b1b1f;
+  --color-surface-700: #26262b;
+  --color-surface-600: #303037;
+  --color-surface-500: #474750;
 
-  --color-content-primary: #e8edf7;
-  --color-content-secondary: #97a3b8;
-  --color-content-muted: #64708a;
+  --color-content-primary: #f3f3f6;
+  --color-content-secondary: #b2b2bc;
+  --color-content-muted: #8c8c97;
 
-  --color-accent: #6366f1;
-  --color-accent-hover: #7c7ff3;
-  --color-accent-soft: rgba(99, 102, 241, 0.16);
+  --color-accent: #5b5ee6;
+  --color-accent-hover: #6b6ef0;
+  --color-accent-bright: #a9abff;
+  --color-accent-soft: rgba(91, 94, 230, 0.28);
+  /* Ink of the marks themselves, used where the product shows its output. */
+  --color-mark: #e5393b;
+
+  --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html,
@@ -45,15 +51,9 @@ body {
   user-select: none;
 }
 
-.app-shell {
-  background:
-    radial-gradient(circle at 78% 18%, rgba(99, 102, 241, 0.08), transparent 30%),
-    linear-gradient(145deg, #0b0f17 0%, #0d121d 52%, #0a0e16 100%);
-}
-
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid rgba(129, 132, 255, 0.85);
+  outline: 2px solid #8f92ff;
   outline-offset: 2px;
 }
 
@@ -92,8 +92,7 @@ input[type='range'] {
   appearance: none;
   height: 4px;
   border-radius: 2px;
-  background: var(--color-surface-600);
-  outline: none;
+  background: var(--color-surface-500);
 }
 
 input[type='range']::-webkit-slider-thumb {
@@ -102,7 +101,7 @@ input[type='range']::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--color-accent);
+  background: var(--color-content-primary);
   cursor: pointer;
   border: 2px solid var(--color-surface-800);
   transition: transform 120ms ease;
@@ -110,7 +109,6 @@ input[type='range']::-webkit-slider-thumb {
 
 input[type='range']::-webkit-slider-thumb:hover {
   transform: scale(1.15);
-  background: var(--color-accent-hover);
 }
 
 input[type='color'] {
@@ -140,21 +138,49 @@ input[type='color']::-webkit-color-swatch {
   }
 }
 
-@keyframes slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .animate-fade-in {
   animation: fade-in 140ms ease-out;
 }
 
-.animate-slide-up {
-  animation: slide-up 160ms cubic-bezier(0.22, 1, 0.36, 1);
+/* The caret and white ring say "type here" over any mark colour. */
+.note-editor {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.note-editor::placeholder {
+  color: inherit;
+  opacity: 0.8;
+}
+
+/* Plays once: the mark is drawn, then its note arrives. */
+.demo-mark {
+  stroke-dasharray: 1;
+  animation: demo-draw 900ms var(--ease-out-expo) 250ms backwards;
+}
+
+.demo-label {
+  animation: demo-arrive 450ms var(--ease-out-expo) 950ms backwards;
+}
+
+@keyframes demo-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes demo-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

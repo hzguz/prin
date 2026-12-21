@@ -17,9 +17,11 @@ Fast, minimal, in-place screen capture and annotation tool for **Windows** and *
 ## Features
 
 - **Annotation Tools**:
+  - **Mark and annotate (`C`, active by default)**: Drag over something or circle it freehand, then just type. The label wraps and places itself next to the mark, avoiding other notes and the content underneath, and connects with a line when it has to sit further away. Text uses the full width of the capture when it can, scales with large captures so AI models can still read it, and several notes are numbered on both mark and label. If the capture has no space left, a blank margin is added around it. Click a label to reword it; drag it with the select tool to place it by hand.
   - **Select (`V`)**: Move, resize, rotate, duplicate, or restyle any existing annotation.
-  - **Rectangle (`R`)** & **Ellipse (`O`)**: Crisp vector shapes with adjustable stroke width, corner radius, and **Spotlight mode** (dims the area outside the shape to highlight key regions).
+  - **Rectangle (`R`)** & **Ellipse (`O`)**: Crisp vector shapes with adjustable stroke width, corner radius, and dashed or solid outlines.
   - **Arrow (`A`)** & **Line (`L`)**: Clean directional pointers and lines.
+  - **Focus (`F`)**: Dims everything outside the focused shapes. Works with rectangles, ellipses, notes, and freehand drawings that close an area, with any number of focuses at once.
   - **Pen (`P`)**: Freehand drawing with smooth stroke rendering; selection handles stay hidden while drawing and appear only after releasing the pointer.
   - **Text (`T`)**: In-place multi-line text editor with customizable font size and color.
   - **Step Counter (`N`)**: Auto-incrementing numbered badges (`1`, `2`, `3`…) for step-by-step guides.
@@ -43,11 +45,13 @@ src/
   i18n/             English (en) and Brazilian Portuguese (pt-BR) localization
   components/
     canvas/         Konva stage, vector shapes, pixel blur, in-place text editor
-    panels/         Floating contextual toolbar
-    controls/       Color palette and numeric stepper controls
+    notes/          Self-placing note labels and their inline editor
+    panels/         Floating toolbar and style panel
+    controls/       Popover, color, number, toggle, and switch controls
+    home/           Launcher illustration and shortcut keys
     overlay/        Post-selection region resize handles
   windows/          Launcher, settings, and fullscreen capture overlay
-  lib/              Zero-encode region crop, export pipeline, and shortcut formatting
+  lib/              Region crop, export pipeline, note layout, and shortcut formatting
 ```
 
 ### Two Windows, One Bundle
@@ -81,7 +85,8 @@ By default, `prin` registers the first available shortcut from `Ctrl+Shift+X`, `
 
 | Key | Action |
 | --- | ------ |
-| `V` `R` `O` `A` `L` `P` `T` `N` `B` | Select tool (Select, Rectangle, Ellipse, Arrow, Line, Pen, Text, Counter, Blur) |
+| `C` `V` `R` `O` `A` `L` `P` `T` `N` `B` | Select tool (Mark and annotate, Select, Rectangle, Ellipse, Arrow, Line, Pen, Text, Counter, Blur) |
+| `F` | Toggle focus |
 | `Enter` | Deselect active annotation, or copy capture and close when nothing is selected |
 | `Ctrl+C` / `Cmd+C` | Copy capture to clipboard and close |
 | `Ctrl+S` / `Cmd+S` | Save capture as PNG and close |

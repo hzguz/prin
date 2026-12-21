@@ -12,14 +12,19 @@ import {
   AnnotationStyle,
   DEFAULT_STYLE,
   TOOL_PROPERTIES,
+  TOOL_STYLE_OVERRIDES,
   ToolId,
 } from '../types/annotations';
 
 /** Cap on retained history; bounds memory on long editing sessions. */
 const MAX_HISTORY = 100;
 
+/** Ready on every capture: pointing at something and explaining it. */
+const INITIAL_TOOL: ToolId = 'note';
+
 const ALL_TOOLS: readonly ToolId[] = [
   'select',
+  'note',
   'rect',
   'ellipse',
   'arrow',
@@ -33,7 +38,7 @@ const ALL_TOOLS: readonly ToolId[] = [
 
 export function createInitialToolStyles(): Record<ToolId, AnnotationStyle> {
   return Object.fromEntries(
-    ALL_TOOLS.map((tool) => [tool, { ...DEFAULT_STYLE }]),
+    ALL_TOOLS.map((tool) => [tool, { ...DEFAULT_STYLE, ...TOOL_STYLE_OVERRIDES[tool] }]),
   ) as Record<ToolId, AnnotationStyle>;
 }
 
@@ -82,6 +87,8 @@ interface EditorState {
   duplicateSelected: () => void;
   /** Applies a style change to the selection, or to the draft when empty. */
   applyStyle: (patch: Partial<AnnotationStyle>) => void;
+  /** Turns focus on or off for the selection and for whatever is drawn next. */
+  toggleSpotlight: () => void;
   /** Live style preview; pair with begin/commitTransient for one undo step. */
   applyStyleTransient: (patch: Partial<AnnotationStyle>) => void;
   reorder: (id: string, direction: 'front' | 'back' | 'forward' | 'backward') => void;
@@ -150,14 +157,19 @@ function updateToolStylesForPatch(
   };
 }
 
+/** Clears an inline edit whose annotation may just have left the scene. */
+const NO_OPEN_EDIT = { editingTextId: null, transientOrigin: null } as const;
+
+const initialToolStyles = createInitialToolStyles();
+
 export const useEditorStore = create<EditorState>((set, get) => ({
   capture: null,
   annotations: [],
   selectedIds: [],
-  activeTool: 'select',
+  activeTool: INITIAL_TOOL,
   editingTextId: null,
-  draftStyle: { ...DEFAULT_STYLE },
-  toolStyles: createInitialToolStyles(),
+  draftStyle: initialToolStyles[INITIAL_TOOL],
+  toolStyles: initialToolStyles,
   past: [],
   future: [],
   transientOrigin: null,
@@ -249,6 +261,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         ...pushHistory(state),
         annotations: state.annotations.filter((item) => !selected.has(item.id)),
         selectedIds: [],
+        ...NO_OPEN_EDIT,
       };
     }),
 
@@ -288,6 +301,44 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       } as EditorState;
     }),
 
+  toggleSpotlight: () =>
+    set((state) => {
+      const selected = new Set(
+        state.annotations
+          .filter(
+            (item) =>
+              state.selectedIds.includes(item.id) &&
+              TOOL_PROPERTIES[item.type].includes('spotlight'),
+          )
+          .map((item) => item.id),
+      );
+      const spotlight =
+        selected.size > 0
+          ? state.annotations.some((item) => selected.has(item.id) && !item.style.spotlight)
+          : !state.draftStyle.spotlight;
+
+      // Focus is one mode shared by every tool, so a capture can mix focused
+      // rectangles, notes and drawings without turning it on for each.
+      const toolStyles = Object.fromEntries(
+        Object.entries(state.toolStyles).map(([tool, style]) => [tool, { ...style, spotlight }]),
+      ) as Record<ToolId, AnnotationStyle>;
+
+      return {
+        toolStyles,
+        draftStyle: toolStyles[state.activeTool],
+        ...(selected.size > 0
+          ? {
+              ...pushHistory(state),
+              annotations: state.annotations.map((item) =>
+                selected.has(item.id)
+                  ? ({ ...item, style: { ...item.style, spotlight } } as Annotation)
+                  : item,
+              ),
+            }
+          : {}),
+      };
+    }),
+
   applyStyleTransient: (patch) =>
     set((state) => {
       const styleState = updateToolStylesForPatch(state, patch);
@@ -324,6 +375,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const previous = past[past.length - 1];
     set({
       annotations: previous,
+      ...NO_OPEN_EDIT,
       past: past.slice(0, -1),
       future: [annotations, ...future].slice(0, MAX_HISTORY),
       selectedIds: [],
@@ -336,6 +388,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const [next, ...rest] = future;
     set({
       annotations: next,
+      ...NO_OPEN_EDIT,
       past: [...past, annotations].slice(-MAX_HISTORY),
       future: rest,
       selectedIds: [],
@@ -350,8 +403,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       past: [],
       future: [],
       transientOrigin: null,
-      activeTool: 'select',
-      draftStyle: state.toolStyles.select,
+      activeTool: INITIAL_TOOL,
+      draftStyle: state.toolStyles[INITIAL_TOOL],
       editingTextId: null,
     })),
 }));

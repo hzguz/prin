@@ -6,8 +6,11 @@
  * non-destructive export all require the scene to stay editable data.
  */
 
+import type { MarkShape } from '../lib/markGesture';
+
 export type ToolId =
   | 'select'
+  | 'note'
   | 'rect'
   | 'ellipse'
   | 'arrow'
@@ -131,7 +134,19 @@ export interface CounterAnnotation extends AnnotationBase {
   radius: number;
 }
 
+/** A mark with an attached comment whose label places itself. */
+export interface NoteAnnotation extends AnnotationBase {
+  type: 'note';
+  shape: MarkShape;
+  width: number;
+  height: number;
+  text: string;
+  /** Label position relative to the mark once dragged; null is automatic. */
+  labelOffset: { x: number; y: number } | null;
+}
+
 export type Annotation =
+  | NoteAnnotation
   | RectAnnotation
   | EllipseAnnotation
   | LineAnnotation
@@ -142,11 +157,12 @@ export type Annotation =
 /** Which controls each tool surfaces in the properties panel. */
 export const TOOL_PROPERTIES: Record<ToolId, StyleProperty[]> = {
   select: [],
+  note: ['strokeColor', 'fontSize', 'strokeWidth', 'spotlight'],
   rect: ['strokeColor', 'fillColor', 'strokeWidth', 'lineStyle', 'cornerRadius', 'opacity', 'spotlight'],
   ellipse: ['strokeColor', 'fillColor', 'strokeWidth', 'lineStyle', 'opacity', 'spotlight'],
   arrow: ['strokeColor', 'strokeWidth', 'arrowHead', 'lineStyle', 'opacity'],
   line: ['strokeColor', 'strokeWidth', 'lineStyle', 'opacity'],
-  pen: ['strokeColor', 'strokeWidth', 'opacity'],
+  pen: ['strokeColor', 'strokeWidth', 'opacity', 'spotlight'],
   text: [
     'strokeColor',
     'fillColor',
@@ -183,6 +199,11 @@ export const DEFAULT_STYLE: AnnotationStyle = {
   shadow: false,
 };
 
+/** Per-tool departures from DEFAULT_STYLE. */
+export const TOOL_STYLE_OVERRIDES: Partial<Record<ToolId, Partial<AnnotationStyle>>> = {
+  note: { strokeWidth: 3, fontSize: 20, cornerRadius: 8 },
+};
+
 export const FONT_FAMILIES = [
   'Arial',
   'Segoe UI',
@@ -192,11 +213,6 @@ export const FONT_FAMILIES = [
   'Courier New',
   'Consolas',
 ] as const;
-
-/** Presets behind the font-size stepper; the value stays freely editable. */
-export const FONT_SIZE_PRESETS = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 80] as const;
-
-export const STROKE_WIDTH_PRESETS = [1, 2, 3, 4, 6, 8, 12, 16, 24] as const;
 
 export const COLOR_SWATCHES = [
   '#ef4444',
