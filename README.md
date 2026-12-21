@@ -2,7 +2,7 @@
 
 Fast, minimal, in-place screen capture and annotation tool for **Windows** and **macOS** — built with Tauri 2, React 19, and Konva.
 
-![prin preview](banner-prin.png)
+![prin marking two areas of a dashboard with focus and numbered notes](banner-prin.png)
 
 ## Overview
 
