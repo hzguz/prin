@@ -14,13 +14,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS builds are paused: the native support shipped in v0.1.2 is not
+        # on this branch, and releasing without it would be a regression.
         include:
           - platform: windows-latest
             args: ''
-          - platform: macos-latest
-            args: '--target aarch64-apple-darwin'
-          - platform: macos-latest
-            args: '--target x86_64-apple-darwin'
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -61,7 +59,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'prin v__VERSION__'
-          releaseBody: 'See the assets below to download the installer for Windows (.exe / .msi) or macOS (.dmg).'
+          releaseBody: 'See the assets below to download the installer for Windows (.exe / .msi). On macOS, use [v0.1.2](https://github.com/hzguz/prin/releases/tag/v0.1.2).'
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
